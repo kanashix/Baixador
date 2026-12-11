@@ -1,12 +1,15 @@
 """Public original-file routes reported by the pinned Coomer extractor."""
 
 import hashlib
+from functools import lru_cache
 import mimetypes
 from pathlib import Path
 import re
 from urllib.parse import urlsplit, urlunsplit
 
 import requests
+
+from coomer_mirror import USER_AGENT, discover
 
 
 _ORIGINAL_PATH = re.compile(r"/([0-9a-f]{2})/([0-9a-f]{2})/([0-9a-f]{64})\.[a-zA-Z0-9]{1,12}")
@@ -106,7 +109,7 @@ def _matches_original(path, expected_hash):
     return digest.hexdigest() == expected_hash
 
 
-def _download_alternate(job, native_download, url, expected_hash):
+def _download_alternate(job, native_download, url, expected_hash, referer=None):
     pathfmt = job.pathfmt
     downloader = job.get_downloader("https")
     if not downloader or not downloader.part or downloader.partdir:
@@ -116,7 +119,10 @@ def _download_alternate(job, native_download, url, expected_hash):
     # Give alternate bytes their own staging name until their hash matches.
     original_temp = pathfmt.temppath
     original_part = pathfmt.part
-    staged = Path(pathfmt.realpath + ".coomer-" + expected_hash[:16] + ".part")
+    stage_id = expected_hash[:16]
+    if referer:
+        stage_id += "-" + hashlib.sha256(urlsplit(url).path.encode()).hexdigest()[:16]
+    staged = Path(pathfmt.realpath + ".coomer-" + stage_id + ".part")
     if staged.is_symlink():
         return False
     pathfmt.temppath = str(staged)
@@ -124,7 +130,10 @@ def _download_alternate(job, native_download, url, expected_hash):
     original_session = downloader.session
     metadata = pathfmt.kwdict
     adjust_extension = metadata.get("_http_adjust_extension", _MISSING)
+    original_headers = metadata.get("_http_headers", _MISSING)
     metadata["_http_adjust_extension"] = False
+    if referer:
+        metadata["_http_headers"] = {"Referer": referer, "User-Agent": USER_AGENT}
     verified = False
     try:
         with _PublicSession() as session:
@@ -141,9 +150,51 @@ def _download_alternate(job, native_download, url, expected_hash):
             metadata.pop("_http_adjust_extension", None)
         else:
             metadata["_http_adjust_extension"] = adjust_extension
+        if referer:
+            if original_headers is _MISSING:
+                metadata.pop("_http_headers", None)
+            else:
+                metadata["_http_headers"] = original_headers
         if not verified:
             pathfmt.temppath = original_temp
             pathfmt.part = original_part
+
+
+@lru_cache(maxsize=32)
+def _mirror_candidates(service, username, published):
+    with _PublicSession() as session:
+        return discover(session, service, username, published)
+
+
+def _mirror_download(job, native_download, expected_hash, path):
+    metadata = job.pathfmt.kwdict
+    published = metadata.get("date") if metadata.get("published") else None
+    service = metadata.get("service")
+    username = metadata.get("username") or metadata.get("user")
+    if not isinstance(service, str) or not isinstance(username, str) or published is None:
+        return False
+    print("BAIXADOR:COOMER-MIRROR", flush=True)
+    try:
+        candidates = _mirror_candidates(service, username, published)
+    except requests.RequestException as exc:
+        job.log.warning("Falha ao buscar a publicação no Coomerfans (%s).", type(exc).__name__)
+        return False
+    index = metadata.get("num")
+    if type(index) is int and 1 <= index <= len(candidates):
+        candidates = (candidates[index - 1], *candidates[:index - 1], *candidates[index:])
+    extension = Path(path).suffix.lower().replace(".jpeg", ".jpg")
+    attempts = 0
+    for candidate, referer in candidates:
+        candidate_extension = Path(urlsplit(candidate).path).suffix.lower().replace(".jpeg", ".jpg")
+        if candidate_extension != extension:
+            continue
+        if _download_alternate(job, native_download, candidate, expected_hash, referer):
+            print("BAIXADOR:COOMER-VERIFIED", flush=True)
+            return True
+        attempts += 1
+        if attempts >= 4:
+            break
+    return False
 
 
 def install():
@@ -174,23 +225,21 @@ def install():
             if (
                 metadata.get("original")
                 and metadata.get("type") in {"file", "attachment", "archive"}
-                and isinstance(published, dict)
                 and _original_path(path)
                 and urlsplit(url).path == "/data" + path
                 and pathfmt.realpath
-                and not pathfmt.part
-                and not Path(pathfmt.realpath + ".part").exists()
             ):
-                routes = published.get(path)
-                if not isinstance(routes, dict) or not routes:
-                    return native_download(self, url)
-                for candidate, size in routes.items():
-                    if candidate != url and _published_url(candidate, path) == candidate and _public_original(candidate, size):
-                        expected_hash = _ORIGINAL_PATH.fullmatch(path)[3]
-                        if _download_alternate(self, native_download, candidate, expected_hash):
-                            self.log.info("Verificado o SHA-256 do original na rota publicada pelo Coomer.")
-                            return True
-                self.log.info("A rota de mídia original publicada pelo Coomer não pôde ser verificada.")
+                expected_hash = _ORIGINAL_PATH.fullmatch(path)[3]
+                routes = published.get(path) if isinstance(published, dict) else None
+                if routes and not pathfmt.part and not Path(pathfmt.realpath + ".part").exists():
+                    for candidate, size in routes.items():
+                        if candidate != url and _published_url(candidate, path) == candidate and _public_original(candidate, size):
+                            if _download_alternate(self, native_download, candidate, expected_hash):
+                                self.log.info("Verificado o SHA-256 do original na rota publicada pelo Coomer.")
+                                return True
+                if native_download(self, url):
+                    return True
+                return _mirror_download(self, native_download, expected_hash, path)
         return native_download(self, url)
 
     download_with_original_route._baixador_coomer_original = True

@@ -51,6 +51,7 @@ RETRY_ATTEMPT = re.compile(r"\((\d+)/(\d+)\)$")
 HTTP_LIMIT = re.compile(r"^['\"]?429(?:\s|$)")
 COOMER_MEDIA_HOST = re.compile(r"\bn\d+\.coomer\.(?:st|su|party|cr)\b", re.I)
 COOMER_MEDIA_TIMEOUT = "O servidor de mídia do Coomer não respondeu a tempo."
+COOMER_MIRROR_FAILED = "O Coomer falhou e o Coomerfans não forneceu um arquivo com o SHA-256 esperado."
 START_EVENT = "BAIXADOR:START"
 PROGRESS_EVENT = "BAIXADOR:PROGRESS"
 SAVED_EVENT = "BAIXADOR:OK"
@@ -313,6 +314,7 @@ class DownloadQueue:
         last_update = 0.0
         last_error = last_message = ""
         coomer_media_timed_out = False
+        coomer_mirror_used = False
         album_progress = False
         with process.stdout:
             for output in process.stdout:
@@ -325,6 +327,14 @@ class DownloadQueue:
                     last_update = 0.0
                     coomer_media_timed_out = False
                     self._report(job, "Recebendo arquivo…")
+                    continue
+                elif line == "BAIXADOR:COOMER-MIRROR":
+                    coomer_mirror_used = True
+                    self._report(job, "Buscando o original no Coomerfans…")
+                    continue
+                elif line == "BAIXADOR:COOMER-VERIFIED":
+                    coomer_mirror_used = False
+                    self._report(job, "Original verificado pelo SHA-256 no Coomerfans.")
                     continue
                 elif line.startswith(ALBUM_EVENT + "|"):
                     album_progress = True
@@ -339,8 +349,12 @@ class DownloadQueue:
                 else:
                     if match := LOG_ERROR.match(line):
                         last_error = _safe_detail(match[1])
-                        if coomer_media_timed_out and "Failed to download" in last_error:
-                            last_error = COOMER_MEDIA_TIMEOUT
+                        if "Failed to download" in last_error:
+                            if coomer_mirror_used:
+                                last_error = COOMER_MIRROR_FAILED
+                            elif coomer_media_timed_out:
+                                last_error = COOMER_MEDIA_TIMEOUT
+                            coomer_mirror_used = False
                     elif match := LOG_WARNING.match(line):
                         warning = match[1]
                         if job.source == "Coomer" and COOMER_MEDIA_HOST.search(warning) and "timed out" in warning.lower():
