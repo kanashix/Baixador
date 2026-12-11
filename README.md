@@ -2,6 +2,8 @@
 
 Aplicativo desktop para Linux que recebe links do Bunkr, EroMe, Coomer e MEGA e salva os arquivos disponíveis na pasta escolhida. A interface roda localmente em GTK. A fila processa um link por vez e mostra o andamento da tarefa, a conclusão ou a mensagem de erro.
 
+O [guia de design](DESIGN.md) reúne identidade visual, tokens de espaçamento, componentes, estados da fila e capturas da interface.
+
 ## Usar
 
 1. Abra **Baixador** no menu de aplicativos ou execute `./abrir.sh` na pasta do projeto.
