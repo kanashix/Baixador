@@ -9,6 +9,7 @@ gi.require_version("Gdk", "4.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango
 
 from engine import DownloadQueue, default_destination, engine_command, validate_url
+from history import HISTORY_LIMIT, load_history, save_history
 
 
 APP_ID = "io.github.local.Baixador"
@@ -50,6 +51,10 @@ def text_label(text="", style=None, *, ellipsize=False):
     return label
 
 
+def visible_url(url, source):
+    return url.partition("#")[0] if source == "MEGA" else url
+
+
 class DownloadRow(Gtk.ListBoxRow):
     def __init__(self, job, queue):
         super().__init__(activatable=False, selectable=False)
@@ -70,7 +75,7 @@ class DownloadRow(Gtk.ListBoxRow):
         self.status = text_label(style="baixador-status")
         line.append(self.status)
 
-        visible_link = job.url.split("#", 1)[0] if job.source == "MEGA" else job.url
+        visible_link = visible_url(job.url, job.source)
         self.link = text_label(visible_link, "dim-label", ellipsize=True)
         self.link.set_tooltip_text(visible_link)
         self.link.set_selectable(True)
@@ -125,11 +130,23 @@ class DownloadRow(Gtk.ListBoxRow):
 
 
 class Baixador(Gtk.Application):
-    def __init__(self, command=None, destination=None):
+    def __init__(self, command=None, destination=None, history_path=None):
         super().__init__(application_id=APP_ID)
         self.destination = destination if destination is not None else default_destination()
         self.queue = DownloadQueue(self.receive_update, command=command)
         self.test_command = command is not None
+        self.history_path = history_path
+        if history_path is None and not self.test_command:
+            self.history_path = Path(GLib.get_user_state_dir()) / "baixador" / "historico.json"
+        self.recent_links = []
+        self.history_error = ""
+        self.history_readable = True
+        if self.history_path is not None:
+            try:
+                self.recent_links = load_history(self.history_path)
+            except (OSError, ValueError):
+                self.history_readable = False
+                self.history_error = "Não foi possível abrir o histórico salvo."
         self.rows = {}
         self.window = None
 
@@ -169,9 +186,13 @@ class Baixador(Gtk.Application):
         header.append(logo)
         titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=SPACE_1)
         titles.set_valign(Gtk.Align.CENTER)
+        titles.set_hexpand(True)
         titles.append(text_label("Baixador", "baixador-title"))
-        titles.append(text_label("Bunkr, EroMe, Coomer e MEGA", "dim-label"))
+        services = text_label("Bunkr, EroMe, Coomer e MEGA", "dim-label")
+        services.set_wrap(True)
+        titles.append(services)
         header.append(titles)
+        header.append(self.create_history_menu())
 
         form = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=SPACE_3)
         form.add_css_class("baixador-form")
@@ -281,6 +302,82 @@ class Baixador(Gtk.Application):
         self.window.present()
         self.entry.grab_focus()
 
+    def create_history_menu(self):
+        menu = Gtk.MenuButton(label="Histórico", valign=Gtk.Align.CENTER)
+        menu.set_size_request(-1, 40)
+        self.history_popover = Gtk.Popover()
+        menu.set_popover(self.history_popover)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=SPACE_2)
+        content.set_margin_top(SPACE_3)
+        content.set_margin_bottom(SPACE_3)
+        content.set_margin_start(SPACE_3)
+        content.set_margin_end(SPACE_3)
+        self.history_popover.set_child(content)
+        content.append(text_label("Links baixados", "baixador-heading"))
+        self.history_hint = text_label()
+        self.history_hint.set_wrap(True)
+        self.history_hint.set_max_width_chars(30)
+        content.append(self.history_hint)
+        self.history_warning = text_label(style="baixador-error")
+        self.history_warning.set_wrap(True)
+        self.history_warning.set_max_width_chars(30)
+        content.append(self.history_warning)
+        self.history_scroll = Gtk.ScrolledWindow(
+            hscrollbar_policy=Gtk.PolicyType.NEVER,
+            max_content_height=320,
+            propagate_natural_height=True,
+        )
+        self.history_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=SPACE_1)
+        self.history_scroll.set_child(self.history_list)
+        content.append(self.history_scroll)
+        self.refresh_history_menu()
+        return menu
+
+    def refresh_history_menu(self):
+        while child := self.history_list.get_first_child():
+            self.history_list.remove(child)
+        for url, source in self.recent_links:
+            link = visible_url(url, source)
+            button = Gtk.Button()
+            button.set_size_request(-1, 44)
+            button.set_tooltip_text(link)
+            button.update_property([Gtk.AccessibleProperty.LABEL], [f"Usar link do {source}: {link}"])
+            labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=SPACE_1)
+            labels.append(text_label(source, "baixador-source"))
+            address = text_label(link, "dim-label", ellipsize=True)
+            address.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+            address.set_max_width_chars(30)
+            labels.append(address)
+            button.set_child(labels)
+            button.connect("clicked", self.use_history_link, url)
+            self.history_list.append(button)
+        self.history_hint.set_text(
+            "Selecione um link para preencher o campo." if self.recent_links
+            else "Os links aparecem aqui após o download."
+        )
+        self.history_warning.set_text(self.history_error)
+        self.history_warning.set_visible(bool(self.history_error))
+        self.history_scroll.set_visible(bool(self.recent_links))
+
+    def use_history_link(self, _button, url):
+        self.history_popover.popdown()
+        self.entry.set_text(url)
+        self.entry.grab_focus()
+
+    def record_history(self, job):
+        item = (job.url, job.source)
+        if self.recent_links and self.recent_links[0] == item and not self.history_error:
+            return
+        others = [entry for entry in self.recent_links if entry[0] != job.url]
+        self.recent_links = [item, *others[:HISTORY_LIMIT - 1]]
+        if self.history_path is not None and self.history_readable:
+            try:
+                save_history(self.history_path, self.recent_links)
+                self.history_error = ""
+            except OSError:
+                self.history_error = "Não foi possível salvar o histórico. Os links ficam disponíveis nesta sessão."
+        self.refresh_history_menu()
+
     def set_error(self, message):
         self.error.set_label(message)
         self.error.set_visible(bool(message))
@@ -352,6 +449,8 @@ class Baixador(Gtk.Application):
         row = self.rows.get(id(job))
         if row:
             row.update()
+            if job.status == "done":
+                self.record_history(job)
         return GLib.SOURCE_REMOVE
 
     def do_shutdown(self):

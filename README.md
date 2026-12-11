@@ -10,8 +10,11 @@ O [guia de design](DESIGN.md) reúne identidade visual, tokens de espaçamento, 
 2. Cole um link e pressione **Enter** ou clique em **Baixar**.
 3. Use **Escolher pasta** antes de adicionar o link para mudar o destino. O padrão é a pasta Downloads do sistema, em **Baixador**.
 4. Para ver os arquivos, clique em **Abrir pasta**. O motor organiza o conteúdo em subpastas do site.
+5. Abra **Histórico** para ver até 20 links concluídos, do mais recente ao mais antigo. Selecione um para preencher o campo. O histórico fica disponível ao reabrir o aplicativo.
 
 Durante a execução, a fila mostra a etapa, os bytes recebidos e a velocidade quando o motor fornece esses dados. A barra acompanha a transferência atual quando o tamanho é conhecido. É possível cancelar um item ou repetir itens cancelados e com falha. Cada item conserva a pasta escolhida quando entrou na fila. Ao fechar a janela, o processo de download é encerrado e a fila da sessão é descartada. Os arquivos já salvos e os parciais ficam na pasta.
+
+O histórico usa o diretório de estado do sistema, normalmente `~/.local/state/baixador/historico.json`, com acesso restrito ao usuário. Os links do MEGA preservam a chave no arquivo local para reutilização. O histórico oculta a chave na lista.
 
 No Bunkr, use links de álbuns ou arquivos, incluindo `bunkr.sk`, `bunkr.cr` e `bunkr.site`. Álbuns baixam até dois arquivos de cada vez. A fila mostra a contagem concluída, a velocidade somada das transferências e uma estimativa de progresso baseada no avanço de cada arquivo. No MEGA, use links públicos de arquivos ou pastas com a chave após `#`. Os arquivos do MEGA são organizados em `MEGA/<ID do compartilhamento>/` dentro do destino.
 

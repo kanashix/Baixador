@@ -27,8 +27,9 @@ A janela nasce com 720 × 640 px lógicos e usa 380 × 500 como tamanho mínimo 
 
 | Componente ou estado | O que aparece |
 | --- | --- |
-| Cabeçalho | Ícone, nome e lista de serviços aceitos |
+| Cabeçalho | Ícone, nome, lista de serviços aceitos e botão **Histórico** |
 | Formulário | Rótulo **Link para baixar**, campo URL, **Baixar**, caminho e **Escolher pasta** |
+| Histórico | Painel com até 20 links concluídos, do mais recente ao mais antigo. Selecionar um link preenche o campo e devolve o foco a ele. A chave do MEGA fica oculta na lista. |
 | Fila vazia | Ícone simbólico de pasta, **Nenhum download ainda** e instrução para começar |
 | Na fila | Origem, link, **Na fila** e **Cancelar** |
 | Baixando | Detalhe da etapa, barra quando há estimativa de progresso e **Cancelar**. O detalhe pode incluir bytes, velocidade, nova tentativa ou busca no espelho. |
