@@ -1,0 +1,92 @@
+.baixador-window, .baixador-root {
+    background: @bx_windowBackground;
+    color: @bx_ink;
+    border-radius: ${window};
+}
+.baixador-header {
+    background: @bx_surface;
+    color: @bx_ink;
+    border-bottom: 1px solid @bx_line;
+    padding: ${s2} ${s3};
+}
+.baixador-form, .baixador-queue, .baixador-panel, .baixador-dialog {
+    background: @bx_surface;
+    color: @bx_ink;
+    border: 1px solid @bx_line;
+    border-radius: ${card};
+}
+.baixador-queue { padding: ${s3}; }
+.baixador-queue list, .baixador-queue row { background: transparent; color: @bx_ink; }
+.baixador-queue row + row { border-top: 1px solid @bx_line; }
+.baixador-title { ${appName} }
+.baixador-heading { ${sectionTitle} }
+.baixador-label { ${fieldLabel} }
+.baixador-meta { ${meta} color: @bx_ink2; }
+.baixador-muted { ${hint} color: @bx_mute; }
+.baixador-mono { font-family: monospace; }
+.baixador-detail, .baixador-number { font-feature-settings: "tnum"; }
+.baixador-detail { ${meta} color: @bx_ink2; }
+.baixador-item-title { ${itemTitle} }
+.baixador-error, .baixador-detail.baixador-error { color: @bx_err; }
+.baixador-pill, label.baixador-chip, .baixador-source, label.baixador-path {
+    padding: ${s1} ${s2};
+    background: @bx_surface2;
+    color: @bx_ink2;
+    border-radius: ${pill};
+}
+.baixador-pill { ${servicePill} border: 1px solid @bx_line; }
+.baixador-chip { ${chip} }
+.baixador-source { ${serviceBadge} border-radius: ${badgeRadius}; }
+.baixador-source, label.baixador-chip.running {
+    background: @bx_brandSoft; color: mix(@bx_focus, @bx_ink, 0.18);
+}
+label.baixador-chip.done { background: @bx_okSoft; color: @bx_ok; }
+label.baixador-chip.failed, label.baixador-chip.canceled { background: @bx_errSoft; color: @bx_err; }
+label.baixador-path { border-radius: ${destinationPath}; }
+.baixador-destination { padding-top: ${s3}; border-top: 1px solid @bx_line; }
+.baixador-destination flowboxchild { padding: 0; }
+.baixador-window button, .baixador-window entry, .baixador-dialog button {
+    background: @bx_surface;
+    color: @bx_ink;
+    border: 1px solid @bx_lineStrong;
+    border-radius: ${control};
+    box-shadow: none;
+    padding: 0 ${s2};
+}
+.baixador-window button:disabled { opacity: 0.5; }
+.baixador-window button:active { transform: scale(0.98); }
+.baixador-window entry { border-color: @bx_mute; }
+.baixador-window button:hover, .baixador-dialog button:hover { background: @bx_surface2; }
+.baixador-window button.suggested-action {
+    background: @bx_brand; color: @bx_brandInk; border-color: @bx_brand;
+}
+.baixador-window button.suggested-action:hover {
+    background: @bx_brandHover; border-color: @bx_brandHover;
+}
+.baixador-window :focus-visible, .baixador-window entry:focus-within,
+.baixador-dialog :focus-visible {
+    outline: ${focusWidth} solid @bx_focus; outline-offset: ${focusOffset};
+}
+.baixador-window .baixador-small { padding: 0 ${s1}; border-radius: ${smallControl}; }
+.baixador-window .baixador-ghost { border-color: transparent; background: transparent; color: @bx_focus; }
+.baixador-window .baixador-ghost:hover { background: @bx_brandSoft; }
+.baixador-window progressbar trough {
+    min-height: 8px; border: 1px solid @bx_line; border-radius: ${progressTrack}; background: @bx_surface2;
+}
+.baixador-window progressbar progress {
+    min-height: 8px; border-radius: ${progressFill}; background: @bx_brand; border: 0;
+}
+.baixador-window button.baixador-scrim,
+.baixador-window button.baixador-scrim:hover {
+    background: alpha(black, 0.35);
+    border: 0;
+    border-radius: 0;
+}
+.baixador-panel { padding: ${s3}; }
+.baixador-folder-option {
+    padding: ${s1} ${s2}; border: 1px solid @bx_lineStrong; border-radius: ${control};
+}
+.baixador-folder-option.checked { background: @bx_brandSoft; border-color: @bx_focus; }
+.baixador-toast {
+    padding: ${s2} ${s3}; border-radius: ${toast}; background: @bx_ink; color: @bx_windowBackground;
+}
